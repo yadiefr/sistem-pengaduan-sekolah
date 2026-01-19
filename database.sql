@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS aspirasi (
 
 -- Insert data default admin
 INSERT INTO admin (username, password) VALUES 
-('admin', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi');
+('admin', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'); -- password: password
 
 -- Insert data kategori
 INSERT INTO kategori (ket_kategori) VALUES 
