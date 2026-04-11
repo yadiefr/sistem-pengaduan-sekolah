@@ -13,26 +13,59 @@ $selesai = $conn->query("SELECT COUNT(*) as total FROM aspirasi WHERE status='Se
 $filter_type = isset($_GET['filter']) ? $_GET['filter'] : 'all';
 $filter_value = isset($_GET['value']) ? $_GET['value'] : '';
 
+// Cek kompatibilitas struktur tabel siswa.
+$check_nama_column = $conn->query("SHOW COLUMNS FROM siswa LIKE 'nama'");
+$has_nama_column = $check_nama_column && $check_nama_column->num_rows > 0;
+
+// Cek kompatibilitas struktur tabel aspirasi.
+$has_asp_nis = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'nis'")->num_rows > 0);
+$has_asp_tanggal_lapor = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'tanggal_lapor'")->num_rows > 0);
+$has_asp_id_kategori = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'id_kategori'")->num_rows > 0);
+$has_asp_lokasi = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'lokasi'")->num_rows > 0);
+$has_asp_keterangan = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'keterangan'")->num_rows > 0);
+
+$nama_select = "'-' AS nama_siswa";
+$kelas_select = "'-' AS kelas";
+$nis_select = $has_asp_nis ? "a.nis" : "'-' AS nis";
+$tanggal_select = $has_asp_tanggal_lapor ? "a.tanggal_lapor" : "NULL AS tanggal_lapor";
+$lokasi_select = $has_asp_lokasi ? "a.lokasi" : "'-' AS lokasi";
+$keterangan_select = $has_asp_keterangan ? "a.keterangan" : "'-' AS keterangan";
+$kategori_select = "'-' AS ket_kategori";
+
+$join_siswa = "";
+if ($has_asp_nis) {
+    $join_siswa = " LEFT JOIN siswa s ON a.nis = s.nis";
+    $nama_select = $has_nama_column ? "COALESCE(s.nama, CAST(a.nis AS CHAR)) AS nama_siswa" : "CAST(a.nis AS CHAR) AS nama_siswa";
+    $kelas_select = "COALESCE(s.kelas, '-') AS kelas";
+}
+
+$join_kategori = "";
+if ($has_asp_id_kategori) {
+    $join_kategori = " LEFT JOIN kategori k ON a.id_kategori = k.id_kategori";
+    $kategori_select = "COALESCE(k.ket_kategori, '-') AS ket_kategori";
+}
+
 // Query dasar
-$query = "SELECT a.*, s.nama, s.kelas, k.ket_kategori 
-          FROM aspirasi a 
-          JOIN siswa s ON a.nis = s.nis 
-          JOIN kategori k ON a.id_kategori = k.id_kategori";
+$query = "SELECT a.id_aspirasi, a.status, {$tanggal_select}, {$nis_select}, {$nama_select}, {$kelas_select}, {$kategori_select}, {$lokasi_select}, {$keterangan_select}
+          FROM aspirasi a{$join_siswa}{$join_kategori}";
 
 // Tambahkan filter
-if ($filter_type == 'tanggal' && !empty($filter_value)) {
+if ($filter_type == 'tanggal' && !empty($filter_value) && $has_asp_tanggal_lapor) {
     $query .= " WHERE DATE(a.tanggal_lapor) = '$filter_value'";
-} elseif ($filter_type == 'bulan' && !empty($filter_value)) {
+} elseif ($filter_type == 'bulan' && !empty($filter_value) && $has_asp_tanggal_lapor) {
     $query .= " WHERE DATE_FORMAT(a.tanggal_lapor, '%Y-%m') = '$filter_value'";
-} elseif ($filter_type == 'siswa' && !empty($filter_value)) {
+} elseif ($filter_type == 'siswa' && !empty($filter_value) && $has_asp_nis) {
     $query .= " WHERE a.nis = '$filter_value'";
 }
 
-$query .= " ORDER BY a.tanggal_lapor DESC";
+$query .= $has_asp_tanggal_lapor ? " ORDER BY a.tanggal_lapor DESC" : " ORDER BY a.id_aspirasi DESC";
 $aspirasi_list = $conn->query($query);
 
 // List siswa untuk filter
-$siswa_list = $conn->query("SELECT nis, nama FROM siswa ORDER BY nama");
+$siswa_filter_query = $has_nama_column
+    ? "SELECT nis, nama FROM siswa ORDER BY nama"
+    : "SELECT nis, CAST(nis AS CHAR) AS nama FROM siswa ORDER BY nis";
+$siswa_list = $conn->query($siswa_filter_query);
 ?>
 
 <!DOCTYPE html>
@@ -147,9 +180,9 @@ $siswa_list = $conn->query("SELECT nis, nama FROM siswa ORDER BY nama");
                         ?>
                         <tr>
                             <td><?php echo $no++; ?></td>
-                            <td><?php echo date('d/m/Y H:i', strtotime($asp['tanggal_lapor'])); ?></td>
+                            <td><?php echo !empty($asp['tanggal_lapor']) ? date('d/m/Y H:i', strtotime($asp['tanggal_lapor'])) : '-'; ?></td>
                             <td><?php echo $asp['nis']; ?></td>
-                            <td><?php echo $asp['nama']; ?></td>
+                            <td><?php echo $asp['nama_siswa']; ?></td>
                             <td><?php echo $asp['kelas']; ?></td>
                             <td><?php echo $asp['ket_kategori']; ?></td>
                             <td><?php echo $asp['lokasi']; ?></td>

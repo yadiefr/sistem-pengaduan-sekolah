@@ -6,7 +6,8 @@ if (session_status() === PHP_SESSION_NONE) {
 
 // Fungsi untuk cek login admin
 function isAdminLoggedIn() {
-    return isset($_SESSION['admin_id']) && isset($_SESSION['role']) && $_SESSION['role'] == 'admin';
+    return isset($_SESSION['role']) && $_SESSION['role'] == 'admin' &&
+           (isset($_SESSION['admin_id']) || isset($_SESSION['username']));
 }
 
 // Fungsi untuk cek login siswa
@@ -17,14 +18,14 @@ function isSiswaLoggedIn() {
 // Fungsi untuk redirect jika belum login
 function requireAdmin() {
     if (!isAdminLoggedIn()) {
-        header("Location: ../login.php");
+        header("Location: ../login.php?role=admin");
         exit();
     }
 }
 
 function requireSiswa() {
     if (!isSiswaLoggedIn()) {
-        header("Location: ../login.php");
+        header("Location: ../login.php?role=siswa");
         exit();
     }
 }

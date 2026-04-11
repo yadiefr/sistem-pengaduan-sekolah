@@ -21,11 +21,11 @@ if (isset($_GET['action']) && $_GET['action'] == 'delete' && isset($_GET['id']))
 }
 
 // Ambil data kategori
-$kategori_list = $conn->query("SELECT k.*, COUNT(a.id_aspirasi) as total_aspirasi 
+$kategori_list = $conn->query("SELECT k.Id_kategori AS id_kategori, k.ket_kategori, COUNT(a.id_aspirasi) as total_aspirasi 
                                FROM kategori k 
                                LEFT JOIN aspirasi a ON k.id_kategori = a.id_kategori 
-                               GROUP BY k.id_kategori 
-                               ORDER BY k.ket_kategori");
+                               GROUP BY k.Id_kategori, k.ket_kategori 
+                               ORDER BY k.Id_kategori ASC");
 ?>
 
 <!DOCTYPE html>

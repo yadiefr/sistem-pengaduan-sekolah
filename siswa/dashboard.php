@@ -5,19 +5,62 @@ requireSiswa();
 
 $nis = $_SESSION['nis'];
 
+// Cek kompatibilitas struktur tabel aspirasi agar tidak fatal jika skema belum sinkron.
+$has_asp_nis = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'nis'")->num_rows > 0);
+$has_asp_status = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'status'")->num_rows > 0);
+$has_asp_tanggal_lapor = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'tanggal_lapor'")->num_rows > 0);
+$has_asp_id_kategori = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'id_kategori'")->num_rows > 0);
+$has_asp_lokasi = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'lokasi'")->num_rows > 0);
+$has_asp_progres = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'progres'")->num_rows > 0);
+
 // Statistik siswa
-$total_aspirasi = $conn->query("SELECT COUNT(*) as total FROM aspirasi WHERE nis='$nis'")->fetch_assoc()['total'];
-$menunggu = $conn->query("SELECT COUNT(*) as total FROM aspirasi WHERE nis='$nis' AND status='Menunggu'")->fetch_assoc()['total'];
-$proses = $conn->query("SELECT COUNT(*) as total FROM aspirasi WHERE nis='$nis' AND status='Proses'")->fetch_assoc()['total'];
-$selesai = $conn->query("SELECT COUNT(*) as total FROM aspirasi WHERE nis='$nis' AND status='Selesai'")->fetch_assoc()['total'];
+$total_aspirasi = 0;
+$menunggu = 0;
+$proses = 0;
+$selesai = 0;
+
+if ($has_asp_nis) {
+    $stmt_total = $conn->prepare("SELECT COUNT(*) as total FROM aspirasi WHERE nis = ?");
+    $stmt_total->bind_param("i", $nis);
+    $stmt_total->execute();
+    $total_aspirasi = $stmt_total->get_result()->fetch_assoc()['total'];
+
+    if ($has_asp_status) {
+        $stmt_status = $conn->prepare("SELECT
+                SUM(CASE WHEN status = 'Menunggu' THEN 1 ELSE 0 END) AS menunggu,
+                SUM(CASE WHEN status = 'Proses' THEN 1 ELSE 0 END) AS proses,
+                SUM(CASE WHEN status = 'Selesai' THEN 1 ELSE 0 END) AS selesai
+            FROM aspirasi
+            WHERE nis = ?");
+        $stmt_status->bind_param("i", $nis);
+        $stmt_status->execute();
+        $status_data = $stmt_status->get_result()->fetch_assoc();
+        $menunggu = (int) ($status_data['menunggu'] ?? 0);
+        $proses = (int) ($status_data['proses'] ?? 0);
+        $selesai = (int) ($status_data['selesai'] ?? 0);
+    }
+}
 
 // Aspirasi terbaru
-$aspirasi_list = $conn->query("SELECT a.*, k.ket_kategori 
-                               FROM aspirasi a 
-                               JOIN kategori k ON a.id_kategori = k.id_kategori 
-                               WHERE a.nis = '$nis' 
-                               ORDER BY a.tanggal_lapor DESC 
-                               LIMIT 5");
+$kategori_select = $has_asp_id_kategori ? "COALESCE(k.ket_kategori, '-') AS ket_kategori" : "'-' AS ket_kategori";
+$tanggal_select = $has_asp_tanggal_lapor ? "a.tanggal_lapor" : "NULL AS tanggal_lapor";
+$lokasi_select = $has_asp_lokasi ? "a.lokasi" : "'-' AS lokasi";
+$progres_select = $has_asp_progres ? "a.progres" : "NULL AS progres";
+
+$join_kategori = $has_asp_id_kategori ? " LEFT JOIN kategori k ON a.id_kategori = k.id_kategori" : "";
+$where_nis = $has_asp_nis ? " WHERE a.nis = ?" : " WHERE 1 = 0";
+$order_sql = $has_asp_tanggal_lapor ? " ORDER BY a.tanggal_lapor DESC" : " ORDER BY a.id_aspirasi DESC";
+
+$aspirasi_sql = "SELECT a.id_aspirasi, a.status, {$tanggal_select}, {$kategori_select}, {$lokasi_select}, {$progres_select}
+                FROM aspirasi a{$join_kategori}{$where_nis}{$order_sql}
+                LIMIT 5";
+
+$stmt_aspirasi = $conn->prepare($aspirasi_sql);
+if ($has_asp_nis) {
+    $stmt_aspirasi->bind_param("i", $nis);
+}
+$stmt_aspirasi->execute();
+$aspirasi_list = $stmt_aspirasi->get_result();
 ?>
 
 <!DOCTYPE html>
@@ -100,7 +143,7 @@ $aspirasi_list = $conn->query("SELECT a.*, k.ket_kategori
                         ?>
                         <tr>
                             <td><?php echo $no++; ?></td>
-                            <td><?php echo date('d/m/Y', strtotime($asp['tanggal_lapor'])); ?></td>
+                            <td><?php echo !empty($asp['tanggal_lapor']) ? date('d/m/Y', strtotime($asp['tanggal_lapor'])) : '-'; ?></td>
                             <td><?php echo $asp['ket_kategori']; ?></td>
                             <td><?php echo $asp['lokasi']; ?></td>
                             <td>

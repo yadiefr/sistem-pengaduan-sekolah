@@ -19,7 +19,7 @@ if (!$aspirasi) {
 }
 
 // Ambil kategori
-$kategori_list = $conn->query("SELECT * FROM kategori ORDER BY ket_kategori");
+$kategori_list = $conn->query("SELECT Id_kategori AS id_kategori, ket_kategori FROM kategori ORDER BY ket_kategori");
 
 // Proses update
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {

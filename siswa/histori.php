@@ -5,11 +5,35 @@ requireSiswa();
 
 $nis = $_SESSION['nis'];
 
-$histori = $conn->query("SELECT a.*, k.ket_kategori 
-                         FROM aspirasi a 
-                         JOIN kategori k ON a.id_kategori = k.id_kategori 
-                         WHERE a.nis = '$nis' 
-                         ORDER BY a.tanggal_lapor DESC");
+// Cek kompatibilitas struktur tabel aspirasi agar tidak fatal jika skema belum sinkron.
+$has_asp_nis = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'nis'")->num_rows > 0);
+$has_asp_tanggal_lapor = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'tanggal_lapor'")->num_rows > 0);
+$has_asp_id_kategori = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'id_kategori'")->num_rows > 0);
+$has_asp_lokasi = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'lokasi'")->num_rows > 0);
+$has_asp_keterangan = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'keterangan'")->num_rows > 0);
+$has_asp_progres = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'progres'")->num_rows > 0);
+$has_asp_feedback = ($conn->query("SHOW COLUMNS FROM aspirasi LIKE 'feedback'")->num_rows > 0);
+
+$kategori_select = $has_asp_id_kategori ? "COALESCE(k.ket_kategori, '-') AS ket_kategori" : "'-' AS ket_kategori";
+$tanggal_select = $has_asp_tanggal_lapor ? "a.tanggal_lapor" : "NULL AS tanggal_lapor";
+$lokasi_select = $has_asp_lokasi ? "a.lokasi" : "'-' AS lokasi";
+$keterangan_select = $has_asp_keterangan ? "a.keterangan" : "'' AS keterangan";
+$progres_select = $has_asp_progres ? "a.progres" : "NULL AS progres";
+$feedback_select = $has_asp_feedback ? "a.feedback" : "NULL AS feedback";
+
+$join_kategori = $has_asp_id_kategori ? " LEFT JOIN kategori k ON a.id_kategori = k.id_kategori" : "";
+$where_nis = $has_asp_nis ? " WHERE a.nis = ?" : " WHERE 1 = 0";
+$order_sql = $has_asp_tanggal_lapor ? " ORDER BY a.tanggal_lapor DESC" : " ORDER BY a.id_aspirasi DESC";
+
+$histori_sql = "SELECT a.id_aspirasi, a.status, {$tanggal_select}, {$kategori_select}, {$lokasi_select}, {$keterangan_select}, {$progres_select}, {$feedback_select}
+               FROM aspirasi a{$join_kategori}{$where_nis}{$order_sql}";
+
+$stmt_histori = $conn->prepare($histori_sql);
+if ($has_asp_nis) {
+    $stmt_histori->bind_param("i", $nis);
+}
+$stmt_histori->execute();
+$histori = $stmt_histori->get_result();
 ?>
 
 <!DOCTYPE html>
@@ -73,7 +97,7 @@ $histori = $conn->query("SELECT a.*, k.ket_kategori
                         ?>
                         <tr>
                             <td><?php echo $no++; ?></td>
-                            <td><?php echo date('d/m/Y H:i', strtotime($asp['tanggal_lapor'])); ?></td>
+                            <td><?php echo !empty($asp['tanggal_lapor']) ? date('d/m/Y H:i', strtotime($asp['tanggal_lapor'])) : '-'; ?></td>
                             <td><?php echo $asp['ket_kategori']; ?></td>
                             <td><?php echo $asp['lokasi']; ?></td>
                             <td><?php echo substr($asp['keterangan'], 0, 30); ?>...</td>

@@ -3,8 +3,14 @@ require_once '../config/database.php';
 require_once '../config/session.php';
 requireAdmin();
 
-$id = $_GET['id'];
-$aspirasi = $conn->query("SELECT a.*, s.nama, s.kelas, s.nis, k.ket_kategori 
+$id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+
+// Kompatibilitas untuk database yang belum memiliki kolom nama di tabel siswa.
+$check_nama_column = $conn->query("SHOW COLUMNS FROM siswa LIKE 'nama'");
+$has_nama_column = $check_nama_column && $check_nama_column->num_rows > 0;
+$nama_select = $has_nama_column ? "s.nama AS nama_siswa" : "CAST(s.nis AS CHAR) AS nama_siswa";
+
+$aspirasi = $conn->query("SELECT a.*, {$nama_select}, s.kelas, s.nis, k.ket_kategori 
                           FROM aspirasi a 
                           JOIN siswa s ON a.nis = s.nis 
                           JOIN kategori k ON a.id_kategori = k.id_kategori 
@@ -77,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                         </tr>
                         <tr>
                             <td><strong>Nama</strong></td>
-                            <td><?php echo $aspirasi['nama']; ?></td>
+                            <td><?php echo $aspirasi['nama_siswa']; ?></td>
                         </tr>
                         <tr>
                             <td><strong>Kelas</strong></td>

@@ -4,8 +4,7 @@ USE pengaduan_sekolah;
 
 -- Tabel Admin
 CREATE TABLE IF NOT EXISTS admin (
-    id INT(5) AUTO_INCREMENT PRIMARY KEY,
-    username VARCHAR(50) NOT NULL UNIQUE,
+    username VARCHAR(50) PRIMARY KEY,
     password VARCHAR(255) NOT NULL
 );
 
@@ -19,24 +18,28 @@ CREATE TABLE IF NOT EXISTS siswa (
 
 -- Tabel Kategori
 CREATE TABLE IF NOT EXISTS kategori (
-    id_kategori INT(5) AUTO_INCREMENT PRIMARY KEY,
+    Id_kategori INT(5) AUTO_INCREMENT PRIMARY KEY,
     ket_kategori VARCHAR(30) NOT NULL
 );
 
 -- Tabel Aspirasi
 CREATE TABLE IF NOT EXISTS aspirasi (
     id_aspirasi INT(5) AUTO_INCREMENT PRIMARY KEY,
+    status ENUM('Menunggu', 'Proses', 'Selesai') DEFAULT 'Menunggu',
+    id_kategori INT(5) NOT NULL,
+    feedback INT(5),
+    FOREIGN KEY (id_kategori) REFERENCES kategori(Id_kategori) ON DELETE CASCADE
+);
+
+-- Tabel Input_Aspirasi
+CREATE TABLE IF NOT EXISTS input_aspirasi (
+    id_pelaporan INT(5) AUTO_INCREMENT PRIMARY KEY,
     nis INT(10) NOT NULL,
     id_kategori INT(5) NOT NULL,
     lokasi VARCHAR(50) NOT NULL,
-    keterangan VARCHAR(255) NOT NULL,
-    tanggal_lapor DATETIME DEFAULT CURRENT_TIMESTAMP,
-    status ENUM('Menunggu', 'Proses', 'Selesai') DEFAULT 'Menunggu',
-    feedback TEXT,
-    progres TEXT,
-    tanggal_selesai DATETIME,
+    ket VARCHAR(50) NOT NULL,
     FOREIGN KEY (nis) REFERENCES siswa(nis) ON DELETE CASCADE,
-    FOREIGN KEY (id_kategori) REFERENCES kategori(id_kategori) ON DELETE CASCADE
+    FOREIGN KEY (id_kategori) REFERENCES kategori(Id_kategori) ON DELETE CASCADE
 );
 
 -- Insert data default admin
